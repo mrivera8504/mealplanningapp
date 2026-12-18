@@ -29,6 +29,15 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Netlify Forms detects this at deploy; FeedbackModal posts to it. -->
+    <form name="feedback" netlify netlify-honeypot="bot-field" hidden>
+      <input name="bot-field" />
+      <input name="kind" />
+      <textarea name="message"></textarea>
+      <input name="email" />
+      <input name="page" />
+      <input name="userAgent" />
+    </form>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

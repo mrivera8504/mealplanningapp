@@ -23,6 +23,10 @@
   font-size: var(--text-xs);
 }
 
+.app-footer-feedback {
+  margin-top: var(--sp-2);
+}
+
 .boot {
   min-height: 60vh;
   display: grid;
@@ -1183,6 +1187,19 @@
 
 .auth-switch {
   align-self: center;
+}
+
+/* Feedback modal */
+.feedback-modal {
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.feedback-message {
+  resize: vertical;
+  min-height: 8rem;
 }
 
 /* Settings modal */
