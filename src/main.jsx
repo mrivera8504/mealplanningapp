@@ -6,6 +6,7 @@ import { AuthProvider } from './context/AuthContext'
 import { SettingsProvider } from './context/SettingsContext'
 import { RotationProvider } from './context/RotationContext'
 import { ToastProvider } from './context/ToastContext'
+import { CalendarAccessProvider } from './context/CalendarAccessContext'
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/app.css'
@@ -17,7 +18,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <SettingsProvider>
           <RotationProvider>
             <ToastProvider>
-              <App />
+              <CalendarAccessProvider>
+                <App />
+              </CalendarAccessProvider>
             </ToastProvider>
           </RotationProvider>
         </SettingsProvider>

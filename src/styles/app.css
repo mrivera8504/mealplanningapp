@@ -1202,6 +1202,29 @@
   min-height: 8rem;
 }
 
+/* Calendar connect heads-up */
+.calendar-intro {
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.calendar-intro-steps {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.calendar-intro-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
 /* Settings modal */
 .settings-section {
   margin-top: var(--sp-4);

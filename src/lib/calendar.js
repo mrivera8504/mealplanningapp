@@ -48,6 +48,16 @@ function loadGsi() {
   return gsiPromise
 }
 
+/** Start fetching the Google script early so the popup opens on the next click. */
+export function preloadCalendarAuth() {
+  loadGsi().catch(() => {})
+}
+
+/** True when a calendar call can go ahead without opening Google's popup. */
+export function hasLiveToken() {
+  return Boolean((cachedToken && cachedToken.expiresAt > Date.now() + 30_000) || readPersistedToken())
+}
+
 export async function getAccessToken({ hintEmail } = {}) {
   if (!calendarConfigured) throw new Error('calendar_not_configured')
 

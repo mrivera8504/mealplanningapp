@@ -23,7 +23,8 @@ import { holidayNameFor } from '../lib/planShape'
 import { describeRefillError } from '../lib/library'
 import { describeMove } from '../lib/moveTargets'
 import { moodForDay } from '../lib/weather'
-import { calendarConfigured, fetchBusyNights, getAccessToken, pushWeekToCalendar } from '../lib/calendar'
+import { calendarConfigured, fetchBusyNights, pushWeekToCalendar } from '../lib/calendar'
+import { useCalendarAccess } from '../context/CalendarAccessContext'
 
 // The failed-refill warning shows once per session, not on every visit to this view.
 let warnedRefill = false
@@ -31,6 +32,7 @@ let warnedRefill = false
 export default function WeekView({ onOpenSettings }) {
   const navigate = useNavigate()
   const toast = useToast()
+  const getAccessToken = useCalendarAccess()
   const { settings } = useSettings()
   const [startIso, setStartIso] = useState(() => toISODate(new Date()))
   const { plan, loading, saving, setMeal, removeMeal, moveMeal, addSide, replaceSide, removeSide, addDessert, replaceDessert, removeDessert, setHoliday, save } = usePlan()

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { geocodeCity } from '../lib/weather'
-import { calendarConfigured, getAccessToken, listCalendars } from '../lib/calendar'
+import { calendarConfigured, listCalendars } from '../lib/calendar'
+import { useCalendarAccess } from '../context/CalendarAccessContext'
 import { useSettings } from '../context/SettingsContext'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
@@ -11,6 +12,7 @@ import { TAKEOUT_IDEAS, customIdea } from '../lib/takeout'
 export default function SettingsModal({ onClose }) {
   const { settings, update, themeMode } = useSettings()
   const toast = useToast()
+  const getAccessToken = useCalendarAccess()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [searching, setSearching] = useState(false)
@@ -41,8 +43,8 @@ export default function SettingsModal({ onClose }) {
       const token = await getAccessToken()
       const list = await listCalendars(token)
       setCalendars(list)
-    } catch {
-      toast('Could not load your calendars -- try again.', 'warn')
+    } catch (err) {
+      if (err?.message !== 'popup_closed') toast('Could not load your calendars -- try again.', 'warn')
     } finally {
       setLoadingCalendars(false)
     }
