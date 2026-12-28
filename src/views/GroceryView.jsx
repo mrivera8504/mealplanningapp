@@ -21,6 +21,8 @@ import { SORT_MODES, arrangeRows, moveInOrder, shiftSection } from '../lib/groce
 import { fmtWeekRange, toISODate, weekDates, weekIdFor } from '../lib/dates'
 import { dessertsOf } from '../lib/courses'
 import { pantryEntryFor, splitByPantry } from '../lib/pantry'
+import StorePicker from '../components/StorePicker'
+import { shareText, storeFor } from '../lib/stores'
 
 /**
  * Grocery list for the current week. The generated list is derived from the
@@ -51,6 +53,8 @@ export default function GroceryView() {
   const pantry = usePantry()
   const { settings, update: updateSettings } = useSettings()
   const sortMode = settings.grocerySort || 'name'
+  const store = storeFor(settings.groceryStore)
+  const isWalmart = store.route === 'walmart-cart'
   const dragKey = useRef(null)
   const [dropTarget, setDropTarget] = useState(null)
   const [pickerQueue, setPickerQueue] = useState(null)
@@ -273,6 +277,25 @@ export default function GroceryView() {
       return next
     })
 
+  /** The items still to get, in the order the list shows them. */
+  const openInOrder = () => {
+    const keys = new Set(openRows.map((r) => r.key))
+    return groups.flatMap((g) => g.rows).filter((r) => keys.has(r.key))
+  }
+
+  const copyList = async () => {
+    const rows = openInOrder()
+    const copied = await copyText(groceryListText(rows))
+    if (copied) toast(`Copied ${rows.length} item${rows.length === 1 ? '' : 's'}.`)
+    else toast('Couldn’t copy to the clipboard. Try again, or use Print.', 'warn')
+  }
+
+  /** Phones get the share sheet (Messages, Notes, a store's app); elsewhere it copies. */
+  const shareList = async () => {
+    const shared = await shareText(`Groceries ${fmtWeekRange(startIso)}`, groceryListText(openInOrder()))
+    if (!shared) await copyList()
+  }
+
   return (
     <div className="grocery-view">
       <div className="page-head">
@@ -298,6 +321,15 @@ export default function GroceryView() {
       ) : (
         <div className="grocery-layout">
           <div className="grocery-main">
+          {!settings.groceryStore && (
+            <section className="panel store-prompt" aria-labelledby="store-prompt-title">
+              <h2 id="store-prompt-title" className="panel-title">
+                Where do you shop?
+              </h2>
+              <p className="muted">Pick your store and the list will link to it. You can change it later in Settings.</p>
+              <StorePicker value={null} onPick={(id) => updateSettings({ groceryStore: id })} />
+            </section>
+          )}
           {fromPantry.ask.length > 0 && (
             <section className="panel pantry-check" aria-labelledby="pantry-check-title">
               <div className="panel-row">
@@ -466,12 +498,23 @@ export default function GroceryView() {
                           </span>
                         </label>
                         <div className="grocery-controls">
-                          {walmart.loaded && !state.checked[row.key] && (
+                          {isWalmart && walmart.loaded && !state.checked[row.key] && (
                             <BuyCount
                               name={row.name}
                               match={walmart.matches[row.matchKey]}
                               onQty={(q) => walmart.setQty(row.matchKey, q)}
                             />
+                          )}
+                          {store.searchUrl && !state.checked[row.key] && (
+                            <a
+                              className="btn btn-ghost btn-sm grocery-store-link"
+                              href={store.searchUrl(row.name)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`Find ${row.name} at ${store.name}`}
+                            >
+                              Find
+                            </a>
                           )}
                           {sortMode === 'section' && (
                             <select
@@ -579,28 +622,41 @@ export default function GroceryView() {
               >
                 <span style={{ width: `${listRows.length ? ((listRows.length - remaining) / listRows.length) * 100 : 0}%` }} />
               </div>
-              {cartLines.length > 0 && fromPantry.ask.length > 0 && (
+              {isWalmart && cartLines.length > 0 && fromPantry.ask.length > 0 && (
                 <p className="muted">
                   Answer “Still have {fromPantry.ask.length === 1 ? 'this' : 'these'}?” first, then send the list to Walmart.
                 </p>
               )}
-              {cartLines.length > 0 && fromPantry.ask.length === 0 && (
+              {store.route === 'search' && openRows.length > 0 && (
+                <p className="muted">Tap Find next to an item to look it up at {store.name}.</p>
+              )}
+              {isWalmart && cartLines.length > 0 && fromPantry.ask.length === 0 && (
                 <button type="button" className="btn btn-primary panel-wide" onClick={sendToCart}>
                   Send {cartLines.length} to Walmart cart
                 </button>
               )}
-              {recentCartCheck && (
+              {isWalmart && recentCartCheck && (
                 <button type="button" className="btn btn-ghost btn-sm panel-wide" onClick={() => setShowCartCheck(true)}>
                   Check the cart · {recentCartCheck.found.length} of {recentCartCheck.lines.length} found
                 </button>
               )}
-              {walmart.loaded && unmatched.length > 0 && (
+              {isWalmart && walmart.loaded && unmatched.length > 0 && (
                 <p className="muted">
                   {unmatched.length} item{unmatched.length > 1 ? 's' : ''} still need{unmatched.length > 1 ? '' : 's'} a Walmart match.
                 </p>
               )}
               <div className="panel-buttons">
-                {walmart.loaded && unmatched.length > 0 && (
+                {!isWalmart && openRows.length > 0 && (
+                  <>
+                    <button type="button" className="btn btn-secondary" onClick={shareList} title="Send the list to another app, or copy it">
+                      Share list
+                    </button>
+                    <button type="button" className="btn btn-secondary" onClick={copyList} title="Copy the items still to get, one per line">
+                      Copy list
+                    </button>
+                  </>
+                )}
+                {isWalmart && walmart.loaded && unmatched.length > 0 && (
                   <>
                     <button type="button" className="btn btn-secondary" onClick={() => openPicker(unmatched)}>
                       Match items
