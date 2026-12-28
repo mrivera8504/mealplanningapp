@@ -7,6 +7,7 @@ import { useSettings } from '../context/SettingsContext'
 import DayPicker from '../components/DayPicker'
 import { useSavedRecipes } from '../hooks/useSavedRecipes'
 import { useMyRecipes } from '../hooks/useMyRecipes'
+import { usePantry } from '../hooks/usePantry'
 import { usePlan } from '../hooks/usePlan'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
@@ -51,6 +52,8 @@ export default function RecipesView() {
   const [query, setQuery] = useState('')
   const [ingredients, setIngredients] = useState('')
   const [byIngredients, setByIngredients] = useState(false)
+  const { items: pantryItems } = usePantry()
+  const pantryNames = Object.values(pantryItems).map((e) => e.name)
   const [cuisine, setCuisine] = useState('')
   const [diet, setDiet] = useState('')
   const [type, setType] = useState('')
@@ -231,6 +234,11 @@ export default function RecipesView() {
               />
               use what I have
             </label>
+            {byIngredients && pantryNames.length > 0 && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setIngredients(pantryNames.join(', '))}>
+                Fill in from my pantry
+              </button>
+            )}
             <select className="select" value={cuisine} onChange={(e) => setCuisine(e.target.value)} aria-label="Cuisine">
               {CUISINES.map((c) => (
                 <option key={c} value={c}>{c || 'Any cuisine'}</option>

@@ -8,6 +8,7 @@ import WeekView from './views/WeekView'
 import RecipesView from './views/RecipesView'
 import GroceryView from './views/GroceryView'
 import IngredientsView from './views/IngredientsView'
+import PantryView from './views/PantryView'
 import { useAuth } from './context/AuthContext'
 
 export default function App() {
@@ -32,6 +33,7 @@ export default function App() {
           <Route path="/" element={<WeekView onOpenSettings={() => setSettingsOpen(true)} />} />
           <Route path="/recipes" element={<RecipesView />} />
           <Route path="/groceries" element={<GroceryView />} />
+          <Route path="/pantry" element={<PantryView />} />
           <Route path="/ingredients" element={<IngredientsView />} />
         </Routes>
       </main>

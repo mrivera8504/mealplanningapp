@@ -11,6 +11,8 @@ import { useToast } from '../context/ToastContext'
 import { useSettings } from '../context/SettingsContext'
 import { useRotation } from '../context/RotationContext'
 import { useLibrary } from '../hooks/useLibrary'
+import { usePantry } from '../hooks/usePantry'
+import { useIngredients } from '../hooks/useIngredients'
 import { addDays, fmtWeekRange, fromISODate, toISODate, weekDates } from '../lib/dates'
 import MealPicker from '../components/MealPicker'
 import Icon from '../components/Icon'
@@ -25,6 +27,9 @@ import { describeMove } from '../lib/moveTargets'
 import { moodForDay } from '../lib/weather'
 import { calendarConfigured, fetchBusyNights, pushWeekToCalendar } from '../lib/calendar'
 import { useCalendarAccess } from '../context/CalendarAccessContext'
+
+const listNames = (names) =>
+  names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 
 // The failed-refill warning shows once per session, not on every visit to this view.
 let warnedRefill = false
@@ -56,6 +61,14 @@ export default function WeekView({ onOpenSettings }) {
   // walks forward through the options instead of bouncing between two.
   const swappedAway = useRef({})
   const swappedExtras = useRef({}) // `${iso}:${course}` -> ids swapped away this session
+
+  // What's on hand nudges dinner picks toward recipes that use it.
+  const { items: pantryItems } = usePantry()
+  const { aliases } = useIngredients()
+  const onHand = useMemo(
+    () => (Object.keys(pantryItems).length ? { items: pantryItems, aliases } : null),
+    [pantryItems, aliases]
+  )
 
   const days = useMemo(() => weekDates(startIso), [startIso])
   const pool = useMemo(() => buildPool(saved, mine, library.recipes), [saved, mine, library.recipes])
@@ -92,7 +105,7 @@ export default function WeekView({ onOpenSettings }) {
     alreadyThisWeek >= newIdeasPerWeek ? fromPool.filter((r) => !r.isDiscovery) : fromPool
 
   const suggest = (iso, fromPool, exclude, opts = {}) =>
-    suggestForDay(forecast?.[iso], iso, fromPool, { exclude, history, nights, prefs, ...opts })
+    suggestForDay(forecast?.[iso], iso, fromPool, { exclude, history, nights, prefs, pantry: onHand, ...opts })
 
   /**
    * Put a recipe on a night. `mood` is passed only for a weather pick, and is
@@ -205,8 +218,10 @@ export default function WeekView({ onOpenSettings }) {
       swappedAway.current[iso] = new Set(current ? [current.id] : [])
       result = suggest(iso, candidates, new Set([...plannedIds(), ...swappedAway.current[iso]]), opts)
     }
-    if (result) pickMeal(iso, result.recipe, weather ? result.mood : null)
-    else toast('No other ideas for that night -- check snoozed recipes or add more of your own.', 'warn')
+    if (result) {
+      pickMeal(iso, result.recipe, weather ? result.mood : null)
+      if (result.pantry?.length) toast(`${result.recipe.title} uses ${listNames(result.pantry)} from your pantry.`)
+    } else toast('No other ideas for that night -- check snoozed recipes or add more of your own.', 'warn')
   }
 
   const suggestMineFor = (iso) => {

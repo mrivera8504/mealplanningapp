@@ -2348,7 +2348,7 @@
     bottom: 0;
     z-index: 60;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     background: var(--chrome);
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
@@ -2682,7 +2682,7 @@
   .ingredients-cell-empty { display: none; }
 }
 
-/* Four tabs don't fit a phone at full size: tighten them so all stay visible. */
+/* Five tabs don't fit a narrow screen at full size: tighten them so all stay visible. */
 @media (max-width: 520px) {
   .masthead-nav .tab {
     font-size: var(--text-sm);
@@ -2841,5 +2841,137 @@
 
   .grocery-section-select {
     max-width: 8.5rem;
+  }
+}
+
+/* ---------- Pantry ---------- */
+.pantry-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  max-width: 760px;
+}
+
+.pantry-hint {
+  font-size: var(--text-sm);
+}
+
+.pantry-text {
+  flex: 1 1 12rem;
+}
+
+/* "Still have these?" on the grocery list */
+.pantry-check {
+  border-color: var(--primary);
+  background: var(--primary-wash);
+}
+
+.pantry-check .panel-title {
+  font-size: var(--text-md);
+  margin: 0;
+}
+
+.pantry-check-link {
+  font-size: var(--text-xs);
+}
+
+.pantry-check-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pantry-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.pantry-check-row:last-child {
+  border-bottom: none;
+}
+
+.pantry-check-name {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.pantry-check-buttons {
+  display: inline-flex;
+  gap: var(--sp-1);
+  margin-left: auto;
+}
+
+.pantry-check-all {
+  align-self: flex-start;
+}
+
+.pantry-skipped {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--text-sm);
+}
+
+/* Barcode scanner */
+.scan-view {
+  position: relative;
+  margin-top: var(--sp-3);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #000;
+  aspect-ratio: 4 / 3;
+}
+
+.scan-view-hidden {
+  display: none;
+}
+
+.scan-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.scan-frame {
+  position: absolute;
+  inset: 30% 12%;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+}
+
+.scan-typed {
+  margin-top: var(--sp-3);
+}
+
+.scan-added {
+  padding: var(--sp-2);
+  border-radius: var(--radius-sm);
+  background: var(--primary-wash);
+  font-size: var(--text-sm);
+}
+
+.scan-product {
+  font-size: var(--text-sm);
+}
+
+.scan-error {
+  margin-top: var(--sp-2);
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+@media print {
+  .pantry-check,
+  .pantry-skipped {
+    display: none;
   }
 }

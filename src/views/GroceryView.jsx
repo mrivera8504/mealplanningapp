@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext'
 import { usePlan } from '../hooks/usePlan'
 import { useWalmartProducts } from '../hooks/useWalmartProducts'
 import { useIngredients } from '../hooks/useIngredients'
+import { usePantry } from '../hooks/usePantry'
 import { useSettings } from '../context/SettingsContext'
 import WalmartPicker from '../components/WalmartPicker'
 import WalmartCartCheck from '../components/WalmartCartCheck'
@@ -19,6 +20,7 @@ import { SECTIONS, orderedSections, sectionFor } from '../lib/sections'
 import { SORT_MODES, arrangeRows, moveInOrder, shiftSection } from '../lib/groceryOrder'
 import { fmtWeekRange, toISODate, weekDates, weekIdFor } from '../lib/dates'
 import { dessertsOf } from '../lib/courses'
+import { pantryEntryFor, splitByPantry } from '../lib/pantry'
 
 /**
  * Grocery list for the current week. The generated list is derived from the
@@ -28,6 +30,11 @@ import { dessertsOf } from '../lib/courses'
  * be matched to a remembered Walmart product, and everything matched and not
  * yet checked off can be sent to a Walmart cart in one go, with a checklist of
  * what was sent to tick off against the cart.
+ *
+ * Anything that's in the pantry asks "Still have these?" first, above the
+ * list. "Have it" leaves it off the list (and out of the cart) for the week;
+ * "Need it" keeps it on and takes it out of the pantry. The Walmart send
+ * waits until every pantry item has an answer.
  */
 export default function GroceryView() {
   const toast = useToast()
@@ -35,11 +42,13 @@ export default function GroceryView() {
   const startIso = toISODate(new Date())       // rolling window start for display
   const groceryKey = weekIdFor(new Date())     // stable Monday key for checked-state storage
   const { plan, loading } = usePlan()
-  const [state, setState] = useState({ checked: {}, extras: [] })
+  // pantry: { [rowKey]: 'have' }, this week's answers to "Still have these?"
+  const [state, setState] = useState({ checked: {}, extras: [], pantry: {} })
   const [stateLoaded, setStateLoaded] = useState(false)
   const [newItem, setNewItem] = useState('')
   const walmart = useWalmartProducts()
   const ingredients = useIngredients()
+  const pantry = usePantry()
   const { settings, update: updateSettings } = useSettings()
   const sortMode = settings.grocerySort || 'name'
   const dragKey = useRef(null)
@@ -83,7 +92,7 @@ export default function GroceryView() {
     let alive = true
     repo.loadGrocery(groceryKey).then((g) => {
       if (!alive) return
-      if (g) setState({ checked: g.checked || {}, extras: g.extras || [] })
+      if (g) setState({ checked: g.checked || {}, extras: g.extras || [], pantry: g.pantry || {} })
       setStateLoaded(true)
     })
     return () => {
@@ -110,7 +119,7 @@ export default function GroceryView() {
 
   const removeExtra = (key) => {
     const { [key]: _dropped, ...restChecked } = state.checked
-    persist({ checked: restChecked, extras: state.extras.filter((x) => x.key !== key) })
+    persist({ ...state, checked: restChecked, extras: state.extras.filter((x) => x.key !== key) })
   }
 
   /**
@@ -179,16 +188,43 @@ export default function GroceryView() {
       extra: true,
     })),
   ]
-  const remaining = allRows.filter((r) => !state.checked[r.key]).length
+  // Pantry: rows to ask about first, rows she still has (off the list this
+  // week), and the list itself.
+  const fromPantry = splitByPantry(allRows, pantry.items, state.pantry, state.checked, ingredients.aliases)
+  const listRows = fromPantry.rest
+  const pantryKeyOf = (row) => pantryEntryFor(pantry.items, row.matchKey, ingredients.aliases)?.key || null
+  const remaining = listRows.filter((r) => !state.checked[r.key]).length
+
+  const haveIt = (rows) => {
+    persist({ ...state, pantry: { ...state.pantry, ...Object.fromEntries(rows.map((r) => [r.key, 'have'])) } })
+    pantry.confirm(rows.map((r) => r.pantryKey).filter(Boolean))
+  }
+
+  /** Not in the house after all: keep it on the list and take it out of the pantry. */
+  const needIt = (row, pantryKey = row.pantryKey) => {
+    if (pantryKey) pantry.remove(pantryKey)
+    if (state.pantry[row.key]) {
+      const { [row.key]: _gone, ...answers } = state.pantry
+      persist({ ...state, pantry: answers })
+    }
+    toast(`${row.name} is on the list and out of your pantry.`)
+  }
+
+  /** From the row's menu: already have it, so add it to the pantry and leave it off this week. */
+  const addRowToPantry = (row) => {
+    const key = pantry.addKey(row.matchKey, row.name, ingredients.aliases)
+    haveIt([{ ...row, pantryKey: key }])
+    toast(`${row.name} is in your pantry and off this week's list.`)
+  }
 
   // Walmart: only items still to get count toward matching and the cart.
-  const openRows = allRows.filter((r) => !state.checked[r.key])
+  const openRows = listRows.filter((r) => !state.checked[r.key])
   const unmatched = openRows.filter((r) => !walmart.matches[r.matchKey])
   const cartLines = cartLinesFor(openRows, walmart.matches)
   // A send from the last week can still be checked against the cart.
   const recentCartCheck = cartCheck && Date.now() - cartCheck.sentAt < 7 * 24 * 60 * 60 * 1000 ? cartCheck : null
 
-  const groups = arrangeRows(allRows, sortMode, ingredients)
+  const groups = arrangeRows(listRows, sortMode, ingredients)
   const shownKeys = [...new Set(groups.flatMap((g) => g.rows.map((r) => r.matchKey)))]
 
   /** Manual mode: put `key` just before or after `targetKey`, remembered across weeks. */
@@ -244,12 +280,12 @@ export default function GroceryView() {
           <h1 className="page-title">Groceries</h1>
           <p className="page-sub">
             {fmtWeekRange(startIso)}
-            {allRows.length > 0 && ` · ${allRows.length} item${allRows.length === 1 ? '' : 's'}`}
+            {listRows.length > 0 && ` · ${listRows.length} item${listRows.length === 1 ? '' : 's'}`}
           </p>
         </div>
       </div>
 
-      {loading || !stateLoaded ? (
+      {loading || !stateLoaded || !pantry.loaded ? (
         <p className="muted">Gathering the week’s ingredients…</p>
       ) : meals.length === 0 && state.extras.length === 0 ? (
         <div className="empty-state">
@@ -262,6 +298,42 @@ export default function GroceryView() {
       ) : (
         <div className="grocery-layout">
           <div className="grocery-main">
+          {fromPantry.ask.length > 0 && (
+            <section className="panel pantry-check" aria-labelledby="pantry-check-title">
+              <div className="panel-row">
+                <h2 id="pantry-check-title" className="panel-title">
+                  Still have {fromPantry.ask.length === 1 ? 'this' : 'these'}?
+                </h2>
+                <Link to="/pantry" className="muted pantry-check-link">
+                  From your pantry
+                </Link>
+              </div>
+              <ul className="pantry-check-list">
+                {fromPantry.ask.map((row) => (
+                  <li key={row.key} className="pantry-check-row">
+                    <span className="grocery-line pantry-check-name">
+                      <span className="grocery-name">{row.name}</span>
+                      {row.quantities && <span className="mono grocery-qty">{row.quantities}</span>}
+                    </span>
+                    <span className="pantry-check-buttons">
+                      <button type="button" className="btn btn-soft btn-sm" onClick={() => haveIt([row])} aria-label={`Still have ${row.name}`}>
+                        Have it
+                      </button>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => needIt(row)} aria-label={`Need ${row.name}`}>
+                        Need it
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {fromPantry.ask.length > 1 && (
+                <button type="button" className="btn btn-ghost btn-sm pantry-check-all" onClick={() => haveIt(fromPantry.ask)}>
+                  I have all {fromPantry.ask.length}
+                </button>
+              )}
+            </section>
+          )}
+
           <div className="grocery-sortbar">
             <span className="overline">Sort by</span>
             <div className="seg" role="radiogroup" aria-label="Sort the list">
@@ -441,6 +513,9 @@ export default function GroceryView() {
                             <MenuItem icon="pencil" onSelect={() => setEditing({ key: row.key, draft: row.name })}>
                               Rename
                             </MenuItem>
+                            <MenuItem icon="jar" onSelect={() => addRowToPantry(row)}>
+                              Have it, add to pantry
+                            </MenuItem>
                             {!row.extra && (
                               <MenuItem icon="merge" onSelect={() => setMergingRow(row)}>
                                 Merge with…
@@ -466,6 +541,24 @@ export default function GroceryView() {
             </section>
           ))}
 
+          {fromPantry.have.length > 0 && (
+            <div className="pantry-skipped">
+              <span className="muted">Left off because you have {fromPantry.have.length === 1 ? 'it' : 'them'}:</span>
+              {fromPantry.have.map((row) => (
+                <button
+                  key={row.key}
+                  type="button"
+                  className="chip chip-toggle"
+                  onClick={() => needIt(row, pantryKeyOf(row))}
+                  title="Put it back on the list"
+                  aria-label={`Put ${row.name} back on the list`}
+                >
+                  {row.name} <span aria-hidden="true">↩</span>
+                </button>
+              ))}
+            </div>
+          )}
+
           </div>
 
           <aside className="grocery-aside" aria-label="List summary">
@@ -473,7 +566,7 @@ export default function GroceryView() {
               <div className="panel-row">
                 <span className="panel-title">Progress</span>
                 <span className="muted mono">
-                  {allRows.length - remaining} of {allRows.length}
+                  {listRows.length - remaining} of {listRows.length}
                 </span>
               </div>
               <div
@@ -481,12 +574,17 @@ export default function GroceryView() {
                 role="progressbar"
                 aria-label="Items checked off"
                 aria-valuemin={0}
-                aria-valuemax={allRows.length}
-                aria-valuenow={allRows.length - remaining}
+                aria-valuemax={listRows.length}
+                aria-valuenow={listRows.length - remaining}
               >
-                <span style={{ width: `${allRows.length ? ((allRows.length - remaining) / allRows.length) * 100 : 0}%` }} />
+                <span style={{ width: `${listRows.length ? ((listRows.length - remaining) / listRows.length) * 100 : 0}%` }} />
               </div>
-              {cartLines.length > 0 && (
+              {cartLines.length > 0 && fromPantry.ask.length > 0 && (
+                <p className="muted">
+                  Answer “Still have {fromPantry.ask.length === 1 ? 'this' : 'these'}?” first, then send the list to Walmart.
+                </p>
+              )}
+              {cartLines.length > 0 && fromPantry.ask.length === 0 && (
                 <button type="button" className="btn btn-primary panel-wide" onClick={sendToCart}>
                   Send {cartLines.length} to Walmart cart
                 </button>
@@ -516,7 +614,7 @@ export default function GroceryView() {
                   Print
                 </button>
               </div>
-              {remaining < allRows.length && (
+              {remaining < listRows.length && (
                 <button type="button" className="btn btn-ghost btn-sm panel-wide" onClick={clearChecked}>
                   Uncheck all
                 </button>
