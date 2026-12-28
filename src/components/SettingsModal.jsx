@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext'
 import { describeRefillError } from '../lib/library'
 import { fmtShort } from '../lib/dates'
 import { TAKEOUT_IDEAS, customIdea } from '../lib/takeout'
+import StorePicker from './StorePicker'
 
 export default function SettingsModal({ onClose }) {
   const { settings, update, themeMode } = useSettings()
@@ -184,6 +185,12 @@ export default function SettingsModal({ onClose }) {
         </section>
 
         <TakeoutSettings settings={settings} update={update} toast={toast} />
+
+        <section className="settings-section">
+          <h3 className="overline">Grocery store</h3>
+          <p className="muted">Where the grocery list goes when you send or share it.</p>
+          <StorePicker value={settings.groceryStore || 'walmart'} onPick={(id) => update({ groceryStore: id })} />
+        </section>
 
         <section className="settings-section">
           <h3 className="overline">Dinner time (for calendar events)</h3>

@@ -13,6 +13,7 @@ const DEFAULTS = {
   takeout: { custom: [], hidden: [] }, // your own takeout ideas, and built-ins you've turned off
   pinterestBoard: '', // link to the public board recipes are imported from
   pinterestImported: [], // pin ids already imported
+  groceryStore: null, // where the grocery list goes (see lib/stores.js); null = not chosen yet, works as Walmart
 }
 
 const SettingsContext = createContext(null)

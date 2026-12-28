@@ -2975,3 +2975,60 @@
     display: none;
   }
 }
+
+/* ---- Grocery store choice (Settings and the Groceries prompt) ---- */
+.store-picker {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.store-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+
+.store-option:hover {
+  border-color: var(--rule-strong);
+}
+
+.store-option-on {
+  border-color: var(--primary);
+  background: var(--primary-wash);
+}
+
+.store-option-name {
+  font-weight: 600;
+}
+
+.store-option-blurb {
+  font-size: var(--text-xs);
+}
+
+.store-prompt {
+  border-color: var(--primary);
+}
+
+.store-prompt .panel-title {
+  font-size: var(--text-md);
+  margin: 0;
+}
+
+.grocery-store-link {
+  text-decoration: none;
+}
+
+@media print {
+  .store-prompt,
+  .grocery-store-link {
+    display: none;
+  }
+}
