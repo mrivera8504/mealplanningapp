@@ -4,7 +4,6 @@
  *
  * - 'walmart-cart': Walmart's add-to-cart link, fed by the Match items
  *   picker (pasted walmart.com links). Works with no keys.
-
  * - 'search': no outside app can fill these carts without a partner deal or a
  *   developer sign-up, so each item links to the store's own search, and the
  *   whole list can be copied or shared.
