@@ -22,7 +22,7 @@ import { fmtWeekRange, toISODate, weekDates, weekIdFor } from '../lib/dates'
 import { dessertsOf } from '../lib/courses'
 import { pantryEntryFor, splitByPantry } from '../lib/pantry'
 import StorePicker from '../components/StorePicker'
-import { createInstacartList, sendLabel, shareText, storeFor } from '../lib/stores'
+import { shareText, storeFor } from '../lib/stores'
 
 /**
  * Grocery list for the current week. The generated list is derived from the
@@ -55,7 +55,6 @@ export default function GroceryView() {
   const sortMode = settings.grocerySort || 'name'
   const store = storeFor(settings.groceryStore)
   const isWalmart = store.route === 'walmart-cart'
-  const [sendingInstacart, setSendingInstacart] = useState(false)
   const dragKey = useRef(null)
   const [dropTarget, setDropTarget] = useState(null)
   const [pickerQueue, setPickerQueue] = useState(null)
@@ -295,25 +294,6 @@ export default function GroceryView() {
   const shareList = async () => {
     const shared = await shareText(`Groceries ${fmtWeekRange(startIso)}`, groceryListText(openInOrder()))
     if (!shared) await copyList()
-  }
-
-  /** Instacart builds a list page from the names; the shopper picks the store there. */
-  const sendToInstacart = async () => {
-    // Open the tab now, while the tap still counts, or phones block it as a pop-up.
-    const tab = window.open('', '_blank')
-    setSendingInstacart(true)
-    try {
-      const url = await createInstacartList(`Groceries ${fmtWeekRange(startIso)}`, openInOrder(), window.location.origin + '/groceries')
-      if (tab) tab.location.href = url
-      else window.location.href = url
-    } catch (err) {
-      tab?.close()
-      const copied = await copyText(groceryListText(openInOrder()))
-      const why = err?.code === 'not_configured' ? 'Instacart isn’t set up for this app yet' : 'Instacart didn’t answer'
-      toast(`${why}, so I copied the list instead. Paste it into Instacart’s search.`, copied ? 'ok' : 'warn')
-    } finally {
-      setSendingInstacart(false)
-    }
   }
 
   return (
@@ -642,15 +622,10 @@ export default function GroceryView() {
               >
                 <span style={{ width: `${listRows.length ? ((listRows.length - remaining) / listRows.length) * 100 : 0}%` }} />
               </div>
-              {(isWalmart ? cartLines.length : store.route === 'instacart' ? openRows.length : 0) > 0 && fromPantry.ask.length > 0 && (
+              {isWalmart && cartLines.length > 0 && fromPantry.ask.length > 0 && (
                 <p className="muted">
-                  Answer “Still have {fromPantry.ask.length === 1 ? 'this' : 'these'}?” first, then send the list to {isWalmart ? 'Walmart' : 'Instacart'}.
+                  Answer “Still have {fromPantry.ask.length === 1 ? 'this' : 'these'}?” first, then send the list to Walmart.
                 </p>
-              )}
-              {store.route === 'instacart' && openRows.length > 0 && fromPantry.ask.length === 0 && (
-                <button type="button" className="btn btn-primary panel-wide" onClick={sendToInstacart} disabled={sendingInstacart}>
-                  {sendingInstacart ? 'Making your Instacart list…' : sendLabel(store, openRows.length)}
-                </button>
               )}
               {store.route === 'search' && openRows.length > 0 && (
                 <p className="muted">Tap Find next to an item to look it up at {store.name}.</p>
