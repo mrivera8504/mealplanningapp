@@ -139,6 +139,13 @@ export function makeRepo(user) {
       async saveIngredients(data) {
         await setDoc(userDoc(uid, 'meta', 'ingredients'), data)
       },
+      async loadPantry() {
+        const snap = await getDoc(userDoc(uid, 'meta', 'pantry'))
+        return snap.exists() ? snap.data() : null
+      },
+      async savePantry(data) {
+        await setDoc(userDoc(uid, 'meta', 'pantry'), data)
+      },
     }
   }
 
@@ -242,6 +249,12 @@ export function makeRepo(user) {
     async saveIngredients(data) {
       lsSet('ingredients', data)
     },
+    async loadPantry() {
+      return lsGet('pantry')
+    },
+    async savePantry(data) {
+      lsSet('pantry', data)
+    },
   }
 }
 
@@ -288,4 +301,7 @@ export async function migrateLocalToCloud(cloudRepo) {
 
   const [localIngredients, cloudIngredients] = await Promise.all([localRepo.loadIngredients(), cloudRepo.loadIngredients()])
   if (localIngredients && !cloudIngredients) await cloudRepo.saveIngredients(localIngredients)
+
+  const [localPantry, cloudPantry] = await Promise.all([localRepo.loadPantry(), cloudRepo.loadPantry()])
+  if (localPantry && !cloudPantry) await cloudRepo.savePantry(localPantry)
 }

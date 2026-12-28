@@ -8,6 +8,7 @@ export const NAV = [
   { to: '/', label: 'This week', icon: 'calendar', end: true },
   { to: '/recipes', label: 'Recipes', icon: 'book' },
   { to: '/groceries', label: 'Groceries', icon: 'cart' },
+  { to: '/pantry', label: 'Pantry', icon: 'jar' },
   { to: '/ingredients', label: 'Ingredients', icon: 'list' },
 ]
 
@@ -18,7 +19,7 @@ function initials(user) {
 }
 
 /**
- * The navy bar across the top: the name, the four sections, and the
+ * The navy bar across the top: the name, the five sections, and the
  * theme, settings and account controls. On a phone the sections move to
  * a bar along the bottom (BottomNav) and only the controls stay up here.
  */

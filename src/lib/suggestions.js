@@ -3,6 +3,7 @@ import { HOUSE_DESSERTS, HOUSE_SIDES } from './houseExtras'
 import { courseOf, dessertsOf, mainBrings, sideKind } from './courses'
 import { moodForDay } from './weather'
 import { fromISODate, toISODate } from './dates'
+import { pantryHits } from './pantry'
 
 /**
  * Rotation: which dinner to suggest for a given night.
@@ -22,6 +23,9 @@ import { fromISODate, toISODate } from './dates'
  *  - favorite: a small bonus once it has rested
  *  - weather: only when the caller asks (`useWeather`) -- weather never
  *    shapes an ordinary suggestion
+ *  - pantry: a small bonus for each pantry item the recipe uses, capped
+ *    below the gap between a two-week rest and a never-made recipe, so it
+ *    breaks ties toward what's on hand without bringing repeats back
  *
  * Then, instead of taking the top score, one recipe is drawn at random from
  * the best few (weighted by score), so the same inputs don't always give the
@@ -43,6 +47,8 @@ const NEAR_PENALTY = 3 // per match (cuisine, style) with a neighbouring night
 const WEEK_PENALTY = 1 // per match with another night that week
 const FAVORITE_BONUS = 2
 const WEATHER_WEIGHT = 6 // only applied when the caller asks for a weather pick
+const PANTRY_BONUS = 0.5 // per pantry item a recipe uses
+const PANTRY_MAX = 1.5 // at most; well under what two more weeks of rest is worth, so it never revives repeats
 const SHORTLIST_MARGIN = 1.5 // how far below the best score a recipe can be and still be drawn
 const SHORTLIST_MAX = 6
 
@@ -216,10 +222,12 @@ function choose(candidates, { restedOnly, rng }) {
  * prefs: per-recipe rotation preferences (see RotationContext).
  * useWeather: let the forecast shape the pick. Off unless the caller asks.
  * restedOnly: return null rather than repeat something from the last REST_DAYS.
+ * pantry: { items, aliases } from the pantry, to lean toward what's on hand.
  * today / rng: injectable for tests.
  *
- * Returns { recipe, mood, matched, repeat } or null. `repeat` is true when
- * the pick had to come from recipes that haven't rested REST_DAYS.
+ * Returns { recipe, mood, matched, repeat, pantry } or null. `repeat` is true
+ * when the pick had to come from recipes that haven't rested REST_DAYS;
+ * `pantry` names the pantry items the pick uses.
  */
 export function suggestForDay(
   weatherDay,
@@ -232,6 +240,7 @@ export function suggestForDay(
     prefs = {},
     useWeather = false,
     restedOnly = false,
+    pantry = null,
     today = toISODate(new Date()),
     rng = Math.random,
   } = {}
@@ -251,15 +260,17 @@ export function suggestForDay(
     score -= varietyPenalty(recipe, iso, nights)
     if (p.favorite && rested) score += FAVORITE_BONUS
     score += fit * WEATHER_WEIGHT
+    const onHand = pantry ? pantryHits(recipe, pantry.items, pantry.aliases) : []
+    score += Math.min(onHand.length * PANTRY_BONUS, PANTRY_MAX)
 
-    candidates.push({ recipe, score, fit, rested, pinned: p.night === weekday })
+    candidates.push({ recipe, score, fit, rested, onHand, pinned: p.night === weekday })
   }
 
   // Rested recipes come before ones that would repeat inside REST_DAYS, and a
   // recipe pinned to this weekday wins it outright.
   const chosen = choose(candidates, { restedOnly, rng })
   if (!chosen) return null
-  return { recipe: chosen.pick.recipe, mood, matched: chosen.pick.fit > 0, repeat: chosen.repeat }
+  return { recipe: chosen.pick.recipe, mood, matched: chosen.pick.fit > 0, repeat: chosen.repeat, pantry: chosen.pick.onHand }
 }
 
 const PAIR_CUISINE_BONUS = 2 // a side from the same cuisine as the main

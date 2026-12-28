@@ -196,3 +196,31 @@ describe('small pools', () => {
     expect(suggestForDay(null, START, [], { today: START })).toBeNull()
   })
 })
+
+describe('suggestForDay with a pantry', () => {
+  const egg = { id: 'eggy', title: 'Frittata', ingredients: [{ name: 'eggs' }, { name: 'spinach' }] }
+  const plain = { id: 'plain', title: 'Tacos', ingredients: [{ name: 'tortillas' }] }
+  const pantry = { items: { eggs: { name: 'Eggs' }, spinach: { name: 'Spinach' } }, aliases: {} }
+
+  it('leans toward a recipe that uses what is on hand and says which items', () => {
+    let eggy = 0
+    let last = null
+    for (let s = 1; s <= 200; s++) {
+      const r = suggestForDay(null, START, [egg, plain], { pantry, rng: seeded(s), today: START })
+      if (r.recipe.id === 'eggy') {
+        eggy += 1
+        last = r
+      }
+    }
+    expect(eggy).toBeGreaterThan(120)
+    expect(last.pantry.sort()).toEqual(['Eggs', 'Spinach'])
+  })
+
+  it('never brings back a recipe from the last two weeks over a rested one', () => {
+    const history = new Map([['eggy', [isoAt(-3)]]])
+    for (let s = 1; s <= 50; s++) {
+      const r = suggestForDay(null, START, [egg, plain], { pantry, history, rng: seeded(s), today: START })
+      expect(r.recipe.id).toBe('plain')
+    }
+  })
+})

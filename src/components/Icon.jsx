@@ -83,6 +83,14 @@ const PATHS = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  scan: <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6" />,
+  jar: (
+    <>
+      <path d="M8 3h8v3H8Z" />
+      <path d="M7 6h10a1 1 0 0 1 1 1v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7a1 1 0 0 1 1-1Z" />
+      <path d="M6 11h12" />
+    </>
+  ),
   move: <path d="M5 9l-3 3 3 3M19 9l3 3-3 3M2 12h20" />,
   trash: <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />,
   close: <path d="M18 6 6 18M6 6l12 12" />,
